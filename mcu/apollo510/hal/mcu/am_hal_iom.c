@@ -1250,7 +1250,21 @@ internal_iom_error_reset_disable_submodule(am_hal_iom_state_t  *pIOMState)
     am_hal_delay_us(ui32UsToWait);
 
     //
+    // Revert IOMDBG
+    //
+    IOMn(ui32Module)->IOMDBG = ui32IomDbg;
+
+    IOMn(ui32Module)->FIFOCTRL_b.FIFORSTN = 1;
+
+    bool bSubmodOk = enable_submodule(ui32Module, ((pIOMState->eInterfaceMode == AM_HAL_IOM_SPI_MODE) ? 0 : 1));
+
+    //
     // Restore pin config
+    //
+    // Restore the pins only after the submodule is enabled again. With the IOM
+    // powered and the I2C submodule disabled, an IOM-muxed SDA pad is driven
+    // low while SCL stays high, i.e. a clockless START+STOP. On an I2C NAK this
+    // glitch followed every error reset and left a MAX86150 NAKing writes.
     //
     for (uint32_t i = 0; i < IOM_RESET_NUM_LW; i++)
     {
@@ -1260,14 +1274,7 @@ internal_iom_error_reset_disable_submodule(am_hal_iom_state_t  *pIOMState)
         }
     }
 
-    //
-    // Revert IOMDBG
-    //
-    IOMn(ui32Module)->IOMDBG = ui32IomDbg;
-
-    IOMn(ui32Module)->FIFOCTRL_b.FIFORSTN = 1;
-
-    if (!enable_submodule(ui32Module, ((pIOMState->eInterfaceMode == AM_HAL_IOM_SPI_MODE) ? 0 : 1)))
+    if (!bSubmodOk)
     {
         return AM_HAL_STATUS_HW_ERR;
     }
